@@ -96,7 +96,6 @@ class OverlayService : Service() {
     inner class GuiaView(c: android.content.Context, w0: Int, h0: Int) : View(c) {
         private var r = 36f
         private var bx = w0 * 0.28f; private var by = h0 * 0.5f
-        private var tx = w0 * 0.68f; private var ty = h0 * 0.5f
         private var mx = w0 * 0.68f; private var my = h0 * 0.5f
         private var drag: String? = null
         private var startRawX = 0f; private var startRawY = 0f
@@ -107,9 +106,8 @@ class OverlayService : Service() {
         private val pHandle = Paint().apply { color = Color.CYAN; style = Paint.Style.FILL; isAntiAlias = true }
         private val pTxt = Paint().apply { color = Color.BLACK; textSize = 26f; isFakeBoldText = true; isAntiAlias = true }
         private val pY = Paint().apply { color = Color.YELLOW; style = Paint.Style.STROKE; strokeWidth = 6f; isAntiAlias = true }
-        private val pC = Paint().apply { color = Color.CYAN; style = Paint.Style.STROKE; strokeWidth = 6f; isAntiAlias = true }
-        private val pW = Paint().apply { color = Color.WHITE; isAntiAlias = true }
-        private val pR = Paint().apply { color = Color.RED; isAntiAlias = true }
+        private val pW = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
+        private val pWBorder = Paint().apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = true }
 
         fun cambiarRadio(delta: Float) {
             r = (r + delta).coerceIn(14f, 90f)
@@ -120,50 +118,39 @@ class OverlayService : Service() {
             cv.drawRect(0f, 0f, width.toFloat(), height.toFloat(), pB)
 
             if (!lock) {
-                // Tirador grande esquina inferior derecha para estirar (Zoom libre)
                 cv.drawCircle(width.toFloat(), height.toFloat(), 55f, pHandle)
-                // Pestaña grande arriba izquierda para arrastrar todo el marco
                 cv.drawRect(0f, 0f, 170f, 65f, pHandle)
                 cv.drawText("MOVER", 26f, 42f, pTxt)
             }
 
             val a = atan2(my - by, mx - bx)
-            val (pb, hit) = reb(bx, by, cos(a), sin(a), true)
-            for (i in 0 until pb.size - 1) {
-                cv.drawLine(pb[i].x, pb[i].y, pb[i + 1].x, pb[i + 1].y, pY)
+            val pts = reb(bx, by, cos(a), sin(a))
+            for (i in 0 until pts.size - 1) {
+                cv.drawLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, pY)
             }
-            if (hit != null) {
-                val (pt, _) = reb(tx, ty, hit.x, hit.y, false)
-                for (i in 0 until pt.size - 1) {
-                    cv.drawLine(pt[i].x, pt[i].y, pt[i + 1].x, pt[i + 1].y, pC)
-                }
-            }
-            cv.drawCircle(tx, ty, r, pR)
+
+            // Circulo guia al final de la trayectoria
+            val ult = pts.last()
+            cv.drawCircle(ult.x, ult.y, r, pY)
+
+            // Bola blanca principal y punto amarillo de direccion
             cv.drawCircle(bx, by, r, pW)
+            cv.drawCircle(bx, by, r, pWBorder)
             cv.drawCircle(mx, my, 22f, pY)
         }
 
-        private fun reb(x0: Float, y0: Float, dx0: Float, dy0: Float, chk: Boolean): Pair<List<PointF>, PointF?> {
+        private fun reb(x0: Float, y0: Float, dx0: Float, dy0: Float): List<PointF> {
             var x = x0; var y = y0; var dx = dx0; var dy = dy0
             val pts = mutableListOf(PointF(x, y))
-            var hit: PointF? = null
-            for (i in 0 until 1800) {
+            for (i in 0 until 2000) {
                 x += dx; y += dy
                 if (x - r <= 0f) { x = r; dx = -dx; pts.add(PointF(x, y)) }
                 else if (x + r >= width) { x = width - r; dx = -dx; pts.add(PointF(x, y)) }
                 if (y - r <= 0f) { y = r; dy = -dy; pts.add(PointF(x, y)) }
                 else if (y + r >= height) { y = height - r; dy = -dy; pts.add(PointF(x, y)) }
-                if (chk) {
-                    val d = hypot(x - tx, y - ty)
-                    if (d <= 2 * r) {
-                        pts.add(PointF(x, y))
-                        if (d > 0f) hit = PointF((tx - x) / d, (ty - y) / d)
-                        break
-                    }
-                }
             }
-            if (hit == null) pts.add(PointF(x, y))
-            return Pair(pts, hit)
+            pts.add(PointF(x, y))
+            return pts
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -177,7 +164,6 @@ class OverlayService : Service() {
                         hypot(e.x - width, e.y - height) <= 95f -> "resize"
                         e.x <= 185f && e.y <= 80f -> "move_win"
                         hypot(e.x - bx, e.y - by) <= r + 35f -> "b"
-                        hypot(e.x - tx, e.y - ty) <= r + 35f -> "t"
                         else -> { mx = e.x; my = e.y; invalidate(); "m" }
                     }
                 }
@@ -196,7 +182,6 @@ class OverlayService : Service() {
                             wm.updateViewLayout(this, pGuia)
                         }
                         "b" -> { bx = e.x.coerceIn(r, width - r); by = e.y.coerceIn(r, height - r); invalidate() }
-                        "t" -> { tx = e.x.coerceIn(r, width - r); ty = e.y.coerceIn(r, height - r); invalidate() }
                         "m" -> { mx = e.x; my = e.y; invalidate() }
                     }
                 }
