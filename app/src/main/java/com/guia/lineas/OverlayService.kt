@@ -47,7 +47,11 @@ class OverlayService : Service() {
         val bModo = Button(this).apply { text = "TIRO" }
         val bRayos = Button(this).apply { text = "+LIN" }
         val bBola = Button(this).apply { text = "+BOLA" }
-        val bClose = Button(this).apply { text = "X" }
+        val bClose = Button(this).apply {
+            text = "CERRAR"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.rgb(200, 30, 30))
+        }
 
         bLock.setOnClickListener {
             lock = !lock
@@ -77,7 +81,9 @@ class OverlayService : Service() {
             guia.invalidate()
         }
 
-        bClose.setOnClickListener { stopSelf() }
+        bClose.setOnClickListener {
+            cerrarAppCompleta()
+        }
 
         bar.addView(bLock)
         bar.addView(bModo)
@@ -119,10 +125,23 @@ class OverlayService : Service() {
         })
     }
 
+    private fun cerrarAppCompleta() {
+        try {
+            if (::guia.isInitialized) wm.removeView(guia)
+            if (::bar.isInitialized) wm.removeView(bar)
+        } catch (_: Exception) {
+        }
+        stopSelf()
+        Process.killProcess(Process.myPid())
+    }
+
     override fun onDestroy() {
         super.onDestroy()
-        if (::guia.isInitialized) wm.removeView(guia)
-        if (::bar.isInitialized) wm.removeView(bar)
+        try {
+            if (::guia.isInitialized && guia.isAttachedToWindow) wm.removeView(guia)
+            if (::bar.isInitialized && bar.isAttachedToWindow) wm.removeView(bar)
+        } catch (_: Exception) {
+        }
     }
 
     inner class GuiaView(ctx: Context) : View(ctx) {
@@ -257,34 +276,3 @@ class OverlayService : Service() {
                         return true
                     }
                     if (hypot(e.x - bx, e.y - by) <= radioBola + 40f) {
-                        objetoArrastrado = "blanca"
-                        return true
-                    }
-                    if (hypot(e.x - mesaIzq, e.y - mesaArr) <= 50f) {
-                        objetoArrastrado = "esq_tl"
-                        return true
-                    }
-                    if (hypot(e.x - mesaDer, e.y - mesaAba) <= 50f) {
-                        objetoArrastrado = "esq_br"
-                        return true
-                    }
-                    return false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                   when (objetoArrastrado) { "blanca" -> { bx = e.x; by = e.y }
-                        "objetivo" -> { ox = e.x; oy = e.y }
-                        "esq_tl" -> { mesaIzq = e.x.coerceAtMost(mesaDer - 150f); mesaArr = e.y.coerceAtMost(mesaAba - 100f) }
-                        "esq_br" -> { mesaDer = e.x.coerceAtLeast(mesaIzq + 150f); mesaAba = e.y.coerceAtLeast(mesaArr + 100f) }
-                    }
-                    if (objetoArrastrado.isNotEmpty()) invalidate()
-                    return objetoArrastrado.isNotEmpty()
-                }
-                MotionEvent.ACTION_UP -> {
-                    objetoArrastrado = ""
-                    return true
-                }
-            }
-            return false
-        }
-    }
-}
