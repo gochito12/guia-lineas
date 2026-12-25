@@ -249,4 +249,8 @@ class OverlayService : Service() {
                     }
                     if (objetoArrastrado.isNotEmpty()) invalidate()
                     return objetoArrastrado.isNotEmpty()
-                }
+                MotionEvent.ACTION_UP -> { objetoArrastrado = ""; return true }
+            }
+            return false
+        }
+    }}
