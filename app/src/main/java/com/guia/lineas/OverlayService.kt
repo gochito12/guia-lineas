@@ -47,17 +47,30 @@ class OverlayService : Service() {
         bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.argb(210, 20, 20, 20))
+            setPadding(4, 4, 4, 4)
         }
 
-        val bLock = Button(this).apply { text = "FIJAR" }
-        val bModo = Button(this).apply { text = "TIRO" }
-        val bRayos = Button(this).apply { text = "+LIN" }
-        val bBola = Button(this).apply { text = "+BOLA" }
-        val bClose = Button(this).apply {
-            text = "CERRAR"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.rgb(200, 30, 30))
+        fun crearBoton(texto: String, colorFondo: Int? = null): Button {
+            return Button(this).apply {
+                text = texto
+                textSize = 11f
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(18, 10, 18, 10)
+                if (colorFondo != null) {
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(colorFondo)
+                }
+            }
         }
+
+        val bLock = crearBoton("FIJAR")
+        val bModo = crearBoton("TIRO")
+        val bRayos = crearBoton("+LIN")
+        val bBola = crearBoton("+BOLA")
+        val bClose = crearBoton("X", Color.rgb(200, 30, 30))
 
         bLock.setOnClickListener {
             lock = !lock
@@ -105,11 +118,15 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 60
+            x = 20
             y = 20
         }
         wm.addView(bar, pBar)
+Usa el código con precaución.
 
+Parte 2 (Pégala inmediatamente debajo de la Parte 1):
+
+kotlin
         bar.setOnTouchListener(object : View.OnTouchListener {
             var initX = 0; var initY = 0; var touchX = 0f; var touchY = 0f
             override fun onTouch(v: View, e: MotionEvent): Boolean {
@@ -279,7 +296,7 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     if (!modoAbanico && hypot(e.x - ox, e.y - oy) <= radioBola + 40f) {
                         objetoArrastrado = "objetivo"
-return true
+                        return true
                     }
                     if (hypot(e.x - bx, e.y - by) <= radioBola + 40f) {
                         objetoArrastrado = "blanca"
