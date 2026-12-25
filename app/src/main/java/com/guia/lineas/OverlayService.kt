@@ -4,9 +4,15 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.graphics.*
-import android.os.*
-import android.view.*
-import android.widget.*
+import android.os.Build
+import android.os.IBinder
+import android.os.Process
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
 import kotlin.math.*
 
 class OverlayService : Service() {
@@ -138,8 +144,8 @@ class OverlayService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         try {
-            if (::guia.isInitialized && guia.isAttachedToWindow) wm.removeView(guia)
-            if (::bar.isInitialized && bar.isAttachedToWindow) wm.removeView(bar)
+            if (::guia.isInitialized && guia.windowToken != null) wm.removeView(guia)
+            if (::bar.isInitialized && bar.windowToken != null) wm.removeView(bar)
         } catch (_: Exception) {
         }
     }
@@ -273,6 +279,3 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     if (!modoAbanico && hypot(e.x - ox, e.y - oy) <= radioBola + 40f) {
                         objetoArrastrado = "objetivo"
-                        return true
-                    }
-                    if (hypot(e.x - bx, e.y - by) <= radioBola + 40f) {
