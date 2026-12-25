@@ -54,9 +54,7 @@ class OverlayService : Service() {
             return Button(this).apply {
                 text = texto
                 textSize = 11f
-                minWidth = 0
-                minimumWidth = 0
-                minHeight = 0
+               minimumWidth = 0
                 minimumHeight = 0
                 setPadding(18, 10, 18, 10)
                 if (colorFondo != null) {
