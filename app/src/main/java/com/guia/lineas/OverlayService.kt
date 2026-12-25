@@ -120,11 +120,7 @@ class OverlayService : Service() {
             y = 20
         }
         wm.addView(bar, pBar)
-Usa el código con precaución.
 
-Bloque 2 (Pégalo inmediatamente debajo del Bloque 1):
-
-kotlin
         bar.setOnTouchListener(object : View.OnTouchListener {
             var initX = 0; var initY = 0; var touchX = 0f; var touchY = 0f
             override fun onTouch(v: View, e: MotionEvent): Boolean {
