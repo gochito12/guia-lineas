@@ -1,13 +1,12 @@
 package com.guia.lineas
 
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.graphics.*
-import android.os.Build
-import android.os.IBinder
+import android.os.*
 import android.view.*
-import android.widget.Button
-import android.widget.LinearLayout
+import android.widget.*
 import kotlin.math.*
 
 class OverlayService : Service() {
@@ -23,55 +22,59 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val dm = resources.displayMetrics
-        val initW = (dm.widthPixels * 0.85).toInt()
-        val initH = (dm.heightPixels * 0.65).toInt()
-
-        guia = GuiaView(this, initW, initH)
-        val t = if (Build.VERSION.SDK_INT >= 26)
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else WindowManager.LayoutParams.TYPE_PHONE
+        guia = GuiaView(this)
+        val t = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
 
         pGuia = WindowManager.LayoutParams(
-            initW, initH, t,
+            760, 420, t,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = (dm.widthPixels - initW) / 2
-            y = (dm.heightPixels - initH) / 2
+            x = 80
+            y = 160
         }
         wm.addView(guia, pGuia)
 
         bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.argb(230, 18, 18, 22))
-            setPadding(14, 8, 14, 8)
+            setBackgroundColor(Color.argb(200, 20, 20, 20))
         }
 
-        val bLock = Button(this).apply { text = "Fijar"; textSize = 15f }
-        val bMenos = Button(this).apply { text = "-Bola"; textSize = 15f }
-        val bMas = Button(this).apply { text = "+Bola"; textSize = 15f }
-        val bClose = Button(this).apply { text = "X"; textSize = 15f }
+        val bLock = Button(this).apply { text = "Fijar" }
+        val bSize = Button(this).apply { text = "+Tam" }
+        val bRayos = Button(this).apply { text = "+Lin" }
+        val bClose = Button(this).apply { text = "X" }
 
         bLock.setOnClickListener {
             lock = !lock
-            bLock.text = if (lock) "Editar" else "Fijar"
-            pGuia.flags = if (lock)
+            bLock.text = if (lock) "Mover" else "Fijar"
+            pGuia.flags = if (lock) {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            else
+            } else {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            }
             wm.updateViewLayout(guia, pGuia)
+        }
+
+        bSize.setOnClickListener {
+            pGuia.width = if (pGuia.width > 950) 650 else pGuia.width + 80
+            pGuia.height = (pGuia.width * 0.55).toInt()
+            wm.updateViewLayout(guia, pGuia)
+        }
+
+        bRayos.setOnClickListener {
+            guia.cantidadRayos = if (guia.cantidadRayos >= 48) 12 else guia.cantidadRayos + 12
             guia.invalidate()
         }
 
-        bMenos.setOnClickListener { guia.cambiarRadio(-4f) }
-        bMas.setOnClickListener { guia.cambiarRadio(4f) }
-        bClose.setOnClickListener { stopSelf() }
+        bClose.setOnClickListener {
+            stopSelf()
+        }
 
         bar.addView(bLock)
-        bar.addView(bMenos)
-        bar.addView(bMas)
+        bar.addView(bSize)
+        bar.addView(bRayos)
         bar.addView(bClose)
 
         pBar = WindowManager.LayoutParams(
@@ -82,112 +85,172 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 40; y = 40
+            x = 80
+            y = 40
         }
         wm.addView(bar, pBar)
+
+        bar.setOnTouchListener(object : View.OnTouchListener {
+            var initX = 0; var initY = 0; var touchX = 0f; var touchY = 0f
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        initX = pBar.x; initY = pBar.y
+                        touchX = e.rawX; touchY = e.rawY
+                        return true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        pBar.x = initX + (e.rawX - touchX).toInt()
+                        pBar.y = initY + (e.rawY - touchY).toInt()
+                        wm.updateViewLayout(bar, pBar)
+                        return true
+                    }
+                }
+                return false
+            }
+        })
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        wm.removeView(guia)
-        wm.removeView(bar)
+        if (::guia.isInitialized) wm.removeView(guia)
+        if (::bar.isInitialized) wm.removeView(bar)
     }
 
-    inner class GuiaView(c: android.content.Context, w0: Int, h0: Int) : View(c) {
-        private var r = 36f
-        private var bx = w0 * 0.28f; private var by = h0 * 0.5f
-        private var mx = w0 * 0.68f; private var my = h0 * 0.5f
-        private var drag: String? = null
-        private var startRawX = 0f; private var startRawY = 0f
-        private var startWinX = 0; private var startWinY = 0
-        private var startW = 0; private var startH = 0
+    inner class GuiaView(ctx: Context) : View(ctx) {
+        var bx = 380f
+        var by = 210f
+        var radioBola = 16f
+        var cantidadRayos = 24
+        var rebotesMax = 3
+        private var arrastrando = false
+        private var initWinX = 0
+        private var initWinY = 0
+        private var initTouchX = 0f
+        private var initTouchY = 0f
 
-        private val pB = Paint().apply { color = Color.CYAN; style = Paint.Style.STROKE; strokeWidth = 8f }
-        private val pHandle = Paint().apply { color = Color.CYAN; style = Paint.Style.FILL; isAntiAlias = true }
-        private val pTxt = Paint().apply { color = Color.BLACK; textSize = 26f; isFakeBoldText = true; isAntiAlias = true }
-        private val pY = Paint().apply { color = Color.YELLOW; style = Paint.Style.STROKE; strokeWidth = 6f; isAntiAlias = true }
-        private val pW = Paint().apply { color = Color.WHITE; style = Paint.Style.FILL; isAntiAlias = true }
-        private val pWBorder = Paint().apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 3f; isAntiAlias = true }
+        private val colores = intArrayOf(
+            Color.CYAN, Color.MAGENTA, Color.YELLOW, Color.GREEN,
+            Color.rgb(255, 85, 0), Color.rgb(0, 170, 255),
+            Color.rgb(255, 0, 120), Color.rgb(170, 255, 0)
+        )
 
-        fun cambiarRadio(delta: Float) {
-            r = (r + delta).coerceIn(14f, 90f)
-            invalidate()
+        private val paintMarco = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.CYAN
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
         }
 
-        override fun onDraw(cv: Canvas) {
-            cv.drawRect(0f, 0f, width.toFloat(), height.toFloat(), pB)
-
-            if (!lock) {
-                cv.drawCircle(width.toFloat(), height.toFloat(), 55f, pHandle)
-                cv.drawRect(0f, 0f, 170f, 65f, pHandle)
-                cv.drawText("MOVER", 26f, 42f, pTxt)
-            }
-
-            val a = atan2(my - by, mx - bx)
-            val pts = reb(bx, by, cos(a), sin(a))
-            for (i in 0 until pts.size - 1) {
-                cv.drawLine(pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, pY)
-            }
-
-            // Circulo guia al final de la trayectoria
-            val ult = pts.last()
-            cv.drawCircle(ult.x, ult.y, r, pY)
-
-            // Bola blanca principal y punto amarillo de direccion
-            cv.drawCircle(bx, by, r, pW)
-            cv.drawCircle(bx, by, r, pWBorder)
-            cv.drawCircle(mx, my, 22f, pY)
+        private val paintLinea = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
         }
 
-        private fun reb(x0: Float, y0: Float, dx0: Float, dy0: Float): List<PointF> {
-            var x = x0; var y = y0; var dx = dx0; var dy = dy0
-            val pts = mutableListOf(PointF(x, y))
-            for (i in 0 until 2000) {
-                x += dx; y += dy
-                if (x - r <= 0f) { x = r; dx = -dx; pts.add(PointF(x, y)) }
-                else if (x + r >= width) { x = width - r; dx = -dx; pts.add(PointF(x, y)) }
-                if (y - r <= 0f) { y = r; dy = -dy; pts.add(PointF(x, y)) }
-                else if (y + r >= height) { y = height - r; dy = -dy; pts.add(PointF(x, y)) }
+        private val paintBola = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
+        }
+
+        private val paintCentro = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.FILL
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0 || h <= 0) return
+
+            canvas.drawRect(2f, 2f, w - 2f, h - 2f, paintMarco)
+
+            bx = bx.coerceIn(radioBola + 4f, w - radioBola - 4f)
+            by = by.coerceIn(radioBola + 4f, h - radioBola - 4f)
+
+            val paso = (2.0 * PI) / cantidadRayos
+            for (i in 0 until cantidadRayos) {
+                paintLinea.color = colores[i % colores.size]
+                dibujarTrayectoria(canvas, bx, by, i * paso, w, h)
             }
-            pts.add(PointF(x, y))
-            return pts
+
+            canvas.drawCircle(bx, by, radioBola, paintBola)
+            canvas.drawCircle(bx, by, 9f, paintCentro)
+        }
+
+        private fun dibujarTrayectoria(canvas: Canvas, startX: Float, startY: Float, angulo: Double, w: Float, h: Float) {
+            val minX = radioBola + 4f
+            val maxX = w - radioBola - 4f
+            val minY = radioBola + 4f
+            val maxY = h - radioBola - 4f
+
+            var x = startX
+            var y = startY
+            var dx = cos(angulo).toFloat()
+            var dy = sin(angulo).toFloat()
+
+            for (r in 0 until rebotesMax) {
+                var tx = Float.POSITIVE_INFINITY
+                var ty = Float.POSITIVE_INFINITY
+
+                if (dx > 1e-5f) tx = (maxX - x) / dx
+                else if (dx < -1e-5f) tx = (minX - x) / dx
+
+                if (dy > 1e-5f) ty = (maxY - y) / dy
+                else if (dy < -1e-5f) ty = (minY - y) / dy
+
+                val nx: Float
+                val ny: Float
+                if (tx < ty) {
+                    nx = x + dx * tx
+                    ny = y + dy * tx
+                    dx = -dx
+                } else {
+                    nx = x + dx * ty
+                    ny = y + dy * ty
+                    dy = -dy
+                }
+
+                canvas.drawLine(x, y, nx, ny, paintLinea)
+                x = nx
+                y = ny
+            }
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (lock) return false
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    startRawX = e.rawX; startRawY = e.rawY
-                    startWinX = pGuia.x; startWinY = pGuia.y
-                    startW = pGuia.width; startH = pGuia.height
-
-                    drag = when {
-                        hypot(e.x - width, e.y - height) <= 95f -> "resize"
-                        e.x <= 185f && e.y <= 80f -> "move_win"
-                        hypot(e.x - bx, e.y - by) <= r + 35f -> "b"
-                        else -> { mx = e.x; my = e.y; invalidate(); "m" }
+                    val dist = hypot(e.x - bx, e.y - by)
+                    if (dist <= radioBola + 45f) {
+                        arrastrando = true
+                    } else {
+                        arrastrando = false
+                        initWinX = pGuia.x
+                        initWinY = pGuia.y
+                        initTouchX = e.rawX
+                        initTouchY = e.rawY
                     }
+                    return true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - startRawX
-                    val dy = e.rawY - startRawY
-                    when (drag) {
-                        "resize" -> {
-                            pGuia.width = (startW + dx.toInt()).coerceIn(250, 3000)
-                            pGuia.height = (startH + dy.toInt()).coerceIn(180, 2500)
-                            wm.updateViewLayout(this, pGuia)
-                        }
-                        "move_win" -> {
-                            pGuia.x = startWinX + dx.toInt()
-                            pGuia.y = startWinY + dy.toInt()
-                            wm.updateViewLayout(this, pGuia)
-                        }
-                        "b" -> { bx = e.x.coerceIn(r, width - r); by = e.y.coerceIn(r, height - r); invalidate() }
-                        "m" -> { mx = e.x; my = e.y; invalidate() }
+                    if (arrastrando) {
+                        bx = e.x
+                        by = e.y
+                        invalidate()
+                    } else {
+                        pGuia.x = initWinX + (e.rawX - initTouchX).toInt()
+                        pGuia.y = initWinY + (e.rawY - initTouchY).toInt()
+                        wm.updateViewLayout(this, pGuia)
                     }
+                    return true
                 }
-                MotionEvent.ACTION_UP -> drag = null
+                MotionEvent.ACTION_UP -> {
+                    arrastrando = false
+                    return true
+                }
             }
-            return true
+            return super.onTouchEvent(e)
         }
     }
 }
