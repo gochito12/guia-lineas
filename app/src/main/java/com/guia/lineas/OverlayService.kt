@@ -54,7 +54,7 @@ class OverlayService : Service() {
             return Button(this).apply {
                 text = texto
                 textSize = 11f
-               minimumWidth = 0
+                minimumWidth = 0
                 minimumHeight = 0
                 setPadding(18, 10, 18, 10)
                 if (colorFondo != null) {
@@ -122,7 +122,7 @@ class OverlayService : Service() {
         wm.addView(bar, pBar)
 Usa el código con precaución.
 
-Parte 2 (Pégala inmediatamente debajo de la Parte 1):
+Bloque 2 (Pégalo inmediatamente debajo del Bloque 1):
 
 kotlin
         bar.setOnTouchListener(object : View.OnTouchListener {
