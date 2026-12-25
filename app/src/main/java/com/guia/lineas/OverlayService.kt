@@ -235,12 +235,8 @@ class OverlayService : Service() {
                 canvas.drawLine(bx, by, ox, oy, paintLinea)
                 val anguloTiro = atan2((oy - by).toDouble(), (ox - bx).toDouble())
 
-                paintLinea.color = Color.GREEN
-                dibujarTrayectoria(canvas, ox, oy, anguloTiro, rebotesMax)
-
                 paintLinea.color = Color.YELLOW
-                dibujarTrayectoria(canvas, ox, oy, anguloTiro + PI / 2.0, 1)
-                dibujarTrayectoria(canvas, ox, oy, anguloTiro - PI / 2.0, 1)
+                dibujarTrayectoria(canvas, ox, oy, anguloTiro, rebotesMax)
 
                 canvas.drawCircle(ox, oy, radioBola, paintObjetivo)
                 canvas.drawCircle(ox, oy, 8f, paintEsquina)
