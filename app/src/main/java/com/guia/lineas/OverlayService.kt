@@ -45,22 +45,21 @@ class OverlayService : Service() {
         wm.addView(guia, pGuia)
 
         bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.argb(210, 20, 20, 20))
-            setPadding(4, 4, 4, 4)
-        }
-
-        fun crearBoton(texto: String, colorFondo: Int? = null): Button {
-            return Button(this).apply {
+            fun crearBoton(texto: String, colorFondo: Int = Color.rgb(55, 55, 55)): TextView {
+            return TextView(this).apply {
                 text = texto
                 textSize = 11f
-                minimumWidth = 0
-                minimumHeight = 0
-                setPadding(18, 10, 18, 10)
-                if (colorFondo != null) {
-                    setTextColor(Color.WHITE)
-                    setBackgroundColor(colorFondo)
+                setTextColor(Color.WHITE)
+                setBackgroundColor(colorFondo)
+                gravity = Gravity.CENTER
+                setPadding(16, 10, 16, 10)
+                val lp = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    setMargins(3, 2, 3, 2)
                 }
+                layoutParams = lp
             }
         }
 
