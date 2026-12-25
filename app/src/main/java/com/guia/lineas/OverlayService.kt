@@ -271,4 +271,20 @@ class OverlayService : Service() {
                     return false
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    when (objetoArrastrado) {
+                   when (objetoArrastrado) { "blanca" -> { bx = e.x; by = e.y }
+                        "objetivo" -> { ox = e.x; oy = e.y }
+                        "esq_tl" -> { mesaIzq = e.x.coerceAtMost(mesaDer - 150f); mesaArr = e.y.coerceAtMost(mesaAba - 100f) }
+                        "esq_br" -> { mesaDer = e.x.coerceAtLeast(mesaIzq + 150f); mesaAba = e.y.coerceAtLeast(mesaArr + 100f) }
+                    }
+                    if (objetoArrastrado.isNotEmpty()) invalidate()
+                    return objetoArrastrado.isNotEmpty()
+                }
+                MotionEvent.ACTION_UP -> {
+                    objetoArrastrado = ""
+                    return true
+                }
+            }
+            return false
+        }
+    }
+}
