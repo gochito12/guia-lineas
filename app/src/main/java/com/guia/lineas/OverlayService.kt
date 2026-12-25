@@ -279,3 +279,38 @@ class OverlayService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     if (!modoAbanico && hypot(e.x - ox, e.y - oy) <= radioBola + 40f) {
                         objetoArrastrado = "objetivo"
+return true
+                    }
+                    if (hypot(e.x - bx, e.y - by) <= radioBola + 40f) {
+                        objetoArrastrado = "blanca"
+                        return true
+                    }
+                    if (hypot(e.x - mesaIzq, e.y - mesaArr) <= 50f) {
+                        objetoArrastrado = "esq_tl"
+                        return true
+                    }
+                    if (hypot(e.x - mesaDer, e.y - mesaAba) <= 50f) {
+                        objetoArrastrado = "esq_br"
+                        return true
+                    }
+                    return false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    when (objetoArrastrado) {
+                        "blanca" -> { bx = e.x; by = e.y }
+                        "objetivo" -> { ox = e.x; oy = e.y }
+                        "esq_tl" -> { mesaIzq = e.x.coerceAtMost(mesaDer - 150f); mesaArr = e.y.coerceAtMost(mesaAba - 100f) }
+                        "esq_br" -> { mesaDer = e.x.coerceAtLeast(mesaIzq + 150f); mesaAba = e.y.coerceAtLeast(mesaArr + 100f) }
+                    }
+                    if (objetoArrastrado.isNotEmpty()) invalidate()
+                    return objetoArrastrado.isNotEmpty()
+                }
+                MotionEvent.ACTION_UP -> {
+                    objetoArrastrado = ""
+                    return true
+                }
+            }
+            return false
+        }
+    }
+}
