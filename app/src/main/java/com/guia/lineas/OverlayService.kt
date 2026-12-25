@@ -147,22 +147,31 @@ class OverlayService : Service() {
         )
 
         private val paintMarco = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.CYAN; style = Paint.Style.STROKE; strokeWidth = 3f
+            color = Color.CYAN
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
         }
         private val paintEsquina = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.YELLOW; style = Paint.Style.FILL
+            color = Color.YELLOW
+            style = Paint.Style.FILL
         }
         private val paintLinea = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 3f
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
         }
         private val paintBola = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3.5f
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
         }
         private val paintCentro = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE; style = Paint.Style.FILL
+            color = Color.WHITE
+            style = Paint.Style.FILL
         }
         private val paintObjetivo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.YELLOW; style = Paint.Style.STROKE; strokeWidth = 3.5f
+            color = Color.YELLOW
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
         }
 
         override fun onDraw(canvas: Canvas) {
@@ -221,12 +230,21 @@ class OverlayService : Service() {
                 if (dx > 1e-5f) tx = (maxX - x) / dx else if (dx < -1e-5f) tx = (minX - x) / dx
                 if (dy > 1e-5f) ty = (maxY - y) / dy else if (dy < -1e-5f) ty = (minY - y) / dy
 
-                val nx: Float; val ny: Float
-                if (tx < ty) { nx = x + dx * tx; ny = y + dy * tx; dx = -dx }
-                else { nx = x + dx * ty; ny = y + dy * ty; dy = -dy }
+                val nx: Float
+                val ny: Float
+                if (tx < ty) {
+                    nx = x + dx * tx
+                    ny = y + dy * tx
+                    dx = -dx
+                } else {
+                    nx = x + dx * ty
+                    ny = y + dy * ty
+                    dy = -dy
+                }
 
                 canvas.drawLine(x, y, nx, ny, paintLinea)
-                x = nx; y = ny
+                x = nx
+                y = ny
             }
         }
 
@@ -234,23 +252,23 @@ class OverlayService : Service() {
             if (lock) return false
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (!modoAbanico && hypot(e.x - ox, e.y - oy) <= radioBola + 40f) { objetoArrastrado = "objetivo"; return true }
-                    if (hypot(e.x - bx, e.y - by) <= radioBola + 40f) { objetoArrastrado = "blanca"; return true }
-                    if (hypot(e.x - mesaIzq, e.y - mesaArr) <= 50f) { objetoArrastrado = "esq_tl"; return true }
-                    if (hypot(e.x - mesaDer, e.y - mesaAba) <= 50f) { objetoArrastrado = "esq_br"; return true }
+                    if (!modoAbanico && hypot(e.x - ox, e.y - oy) <= radioBola + 40f) {
+                        objetoArrastrado = "objetivo"
+                        return true
+                    }
+                    if (hypot(e.x - bx, e.y - by) <= radioBola + 40f) {
+                        objetoArrastrado = "blanca"
+                        return true
+                    }
+                    if (hypot(e.x - mesaIzq, e.y - mesaArr) <= 50f) {
+                        objetoArrastrado = "esq_tl"
+                        return true
+                    }
+                    if (hypot(e.x - mesaDer, e.y - mesaAba) <= 50f) {
+                        objetoArrastrado = "esq_br"
+                        return true
+                    }
                     return false
                 }
                 MotionEvent.ACTION_MOVE -> {
                     when (objetoArrastrado) {
-                        "blanca" -> { bx = e.x; by = e.y }
-                        "objetivo" -> { ox = e.x; oy = e.y }
-                        "esq_tl" -> { mesaIzq = e.x.coerceAtMost(mesaDer - 150f); mesaArr = e.y.coerceAtMost(mesaAba - 100f) }
-                        "esq_br" -> { mesaDer = e.x.coerceAtLeast(mesaIzq + 150f); mesaAba = e.y.coerceAtLeast(mesaArr + 100f) }
-                    }
-                    if (objetoArrastrado.isNotEmpty()) invalidate()
-                    return objetoArrastrado.isNotEmpty()
-                MotionEvent.ACTION_UP -> { objetoArrastrado = ""; return true }
-            }
-            return false
-        }
-    }}
