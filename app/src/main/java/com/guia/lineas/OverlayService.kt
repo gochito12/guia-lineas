@@ -26,41 +26,45 @@ class OverlayService : Service() {
         val t = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
 
         pGuia = WindowManager.LayoutParams(
-            760, 420, t,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            t,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 80
-            y = 160
+            x = 0
+            y = 0
         }
         wm.addView(guia, pGuia)
 
         bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.argb(200, 20, 20, 20))
+            setBackgroundColor(Color.argb(210, 20, 20, 20))
         }
 
-        val bLock = Button(this).apply { text = "Fijar" }
-        val bSize = Button(this).apply { text = "+Tam" }
-        val bRayos = Button(this).apply { text = "+Lin" }
+        val bLock = Button(this).apply { text = "FIJAR" }
+        val bModo = Button(this).apply { text = "TIRO" }
+        val bRayos = Button(this).apply { text = "+LIN" }
+        val bBola = Button(this).apply { text = "+BOLA" }
         val bClose = Button(this).apply { text = "X" }
 
         bLock.setOnClickListener {
             lock = !lock
-            bLock.text = if (lock) "Mover" else "Fijar"
+            bLock.text = if (lock) "MOVER" else "FIJAR"
             pGuia.flags = if (lock) {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             } else {
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
             }
             wm.updateViewLayout(guia, pGuia)
+            guia.invalidate()
         }
 
-        bSize.setOnClickListener {
-            pGuia.width = if (pGuia.width > 950) 650 else pGuia.width + 80
-            pGuia.height = (pGuia.width * 0.55).toInt()
-            wm.updateViewLayout(guia, pGuia)
+        bModo.setOnClickListener {
+            guia.modoAbanico = !guia.modoAbanico
+            bModo.text = if (guia.modoAbanico) "ABANICO" else "TIRO"
+            guia.invalidate()
         }
 
         bRayos.setOnClickListener {
@@ -68,13 +72,17 @@ class OverlayService : Service() {
             guia.invalidate()
         }
 
-        bClose.setOnClickListener {
-            stopSelf()
+        bBola.setOnClickListener {
+            guia.radioBola = if (guia.radioBola >= 28f) 10f else guia.radioBola + 2f
+            guia.invalidate()
         }
 
+        bClose.setOnClickListener { stopSelf() }
+
         bar.addView(bLock)
-        bar.addView(bSize)
+        bar.addView(bModo)
         bar.addView(bRayos)
+        bar.addView(bBola)
         bar.addView(bClose)
 
         pBar = WindowManager.LayoutParams(
@@ -85,8 +93,8 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 80
-            y = 40
+            x = 60
+            y = 20
         }
         wm.addView(bar, pBar)
 
@@ -118,16 +126,22 @@ class OverlayService : Service() {
     }
 
     inner class GuiaView(ctx: Context) : View(ctx) {
-        var bx = 380f
-        var by = 210f
+        var mesaIzq = 150f
+        var mesaArr = 180f
+        var mesaDer = 850f
+        var mesaAba = 580f
+
+        var bx = 450f
+        var by = 380f
+        var ox = 650f
+        var oy = 320f
+
         var radioBola = 16f
         var cantidadRayos = 24
         var rebotesMax = 3
-        private var arrastrando = false
-        private var initWinX = 0
-        private var initWinY = 0
-        private var initTouchX = 0f
-        private var initTouchY = 0f
+        var modoAbanico = false
+
+        private var objetoArrastrado = ""
 
         private val colores = intArrayOf(
             Color.CYAN, Color.MAGENTA, Color.YELLOW, Color.GREEN,
@@ -138,18 +152,23 @@ class OverlayService : Service() {
         private val paintMarco = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.CYAN
             style = Paint.Style.STROKE
-            strokeWidth = 4f
+            strokeWidth = 3f
+        }
+
+        private val paintEsquina = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.YELLOW
+            style = Paint.Style.FILL
         }
 
         private val paintLinea = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2.5f
+            strokeWidth = 3f
         }
 
         private val paintBola = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             style = Paint.Style.STROKE
-            strokeWidth = 4f
+            strokeWidth = 3.5f
         }
 
         private val paintCentro = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -157,39 +176,67 @@ class OverlayService : Service() {
             style = Paint.Style.FILL
         }
 
+        private val paintObjetivo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.YELLOW
+            style = Paint.Style.STROKE
+            strokeWidth = 3.5f
+        }
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val w = width.toFloat()
-            val h = height.toFloat()
-            if (w <= 0 || h <= 0) return
 
-            canvas.drawRect(2f, 2f, w - 2f, h - 2f, paintMarco)
+            canvas.drawRect(mesaIzq, mesaArr, mesaDer, mesaAba, paintMarco)
 
-            bx = bx.coerceIn(radioBola + 4f, w - radioBola - 4f)
-            by = by.coerceIn(radioBola + 4f, h - radioBola - 4f)
+            if (!lock) {
+                canvas.drawCircle(mesaIzq, mesaArr, 16f, paintEsquina)
+                canvas.drawCircle(mesaDer, mesaAba, 16f, paintEsquina)
+            }
 
-            val paso = (2.0 * PI) / cantidadRayos
-            for (i in 0 until cantidadRayos) {
-                paintLinea.color = colores[i % colores.size]
-                dibujarTrayectoria(canvas, bx, by, i * paso, w, h)
+            bx = bx.coerceIn(mesaIzq + radioBola, mesaDer - radioBola)
+            by = by.coerceIn(mesaArr + radioBola, mesaAba - radioBola)
+            ox = ox.coerceIn(mesaIzq + radioBola, mesaDer - radioBola)
+            oy = oy.coerceIn(mesaArr + radioBola, mesaAba - radioBola)
+
+            if (modoAbanico) {
+                val paso = (2.0 * PI) / cantidadRayos
+                for (i in 0 until cantidadRayos) {
+                    paintLinea.color = colores[i % colores.size]
+                    dibujarTrayectoria(canvas, bx, by, i * paso, rebotesMax)
+                }
+            } else {
+                paintLinea.color = Color.WHITE
+                canvas.drawLine(bx, by, ox, oy, paintLinea)
+
+                val anguloTiro = atan2((oy - by).toDouble(), (ox - bx).toDouble())
+
+                paintLinea.color = Color.GREEN
+                dibujarTrayectoria(canvas, ox, oy, anguloTiro, rebotesMax)
+
+                paintLinea.color = Color.YELLOW
+                dibujarTrayectoria(canvas, ox, oy, anguloTiro + PI / 2.0, 1)
+                dibujarTrayectoria(canvas, ox, oy, anguloTiro - PI / 2.0, 1)
+
+                canvas.drawCircle(ox, oy, radioBola, paintObjetivo)
+                paintEsquina.color = Color.YELLOW
+                canvas.drawCircle(ox, oy, 8f, paintEsquina)
             }
 
             canvas.drawCircle(bx, by, radioBola, paintBola)
-            canvas.drawCircle(bx, by, 9f, paintCentro)
+            canvas.drawCircle(bx, by, 8f, paintCentro)
         }
 
-        private fun dibujarTrayectoria(canvas: Canvas, startX: Float, startY: Float, angulo: Double, w: Float, h: Float) {
-            val minX = radioBola + 4f
-            val maxX = w - radioBola - 4f
-            val minY = radioBola + 4f
-            val maxY = h - radioBola - 4f
+        private fun dibujarTrayectoria(canvas: Canvas, startX: Float, startY: Float, angulo: Double, rebotes: Int) {
+            val minX = mesaIzq + radioBola
+            val maxX = mesaDer - radioBola
+            val minY = mesaArr + radioBola
+            val maxY = mesaAba - radioBola
 
             var x = startX
             var y = startY
             var dx = cos(angulo).toFloat()
             var dy = sin(angulo).toFloat()
 
-            for (r in 0 until rebotesMax) {
+            for (r in 0 until rebotes) {
                 var tx = Float.POSITIVE_INFINITY
                 var ty = Float.POSITIVE_INFINITY
 
@@ -221,36 +268,21 @@ class OverlayService : Service() {
             if (lock) return false
             when (e.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    val dist = hypot(e.x - bx, e.y - by)
-                    if (dist <= radioBola + 45f) {
-                        arrastrando = true
-                    } else {
-                        arrastrando = false
-                        initWinX = pGuia.x
-                        initWinY = pGuia.y
-                        initTouchX = e.rawX
-                        initTouchY = e.rawY
+                    if (!modoAbanico && hypot(e.x - ox, e.y - oy) <= radioBola + 40f) {
+                        objetoArrastrado = "objetivo"
+                        return true
                     }
-                    return true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (arrastrando) {
-                        bx = e.x
-                        by = e.y
-                        invalidate()
-                    } else {
-                        pGuia.x = initWinX + (e.rawX - initTouchX).toInt()
-                        pGuia.y = initWinY + (e.rawY - initTouchY).toInt()
-                        wm.updateViewLayout(this, pGuia)
+                    if (hypot(e.x - bx, e.y - by) <= radioBola + 40f) {
+                        objetoArrastrado = "blanca"
+                        return true
                     }
-                    return true
+                    if (hypot(e.x - mesaIzq, e.y - mesaArr) <= 50f) {
+                        objetoArrastrado = "esq_tl"
+                        return true
+                    }
+                    if (hypot(e.x - mesaDer, e.y - mesaAba) <= 50f) {
+                        objetoArrastrado = "esq_br"
+                        return true
+                    }
+                    return false
                 }
-                MotionEvent.ACTION_UP -> {
-                    arrastrando = false
-                    return true
-                }
-            }
-            return super.onTouchEvent(e)
-        }
-    }
-}
